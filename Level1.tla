@@ -1,0 +1,48 @@
+---- MODULE Level1 ----
+\* Splendor level-1 development cards (40). Gem colours: diamond=white,
+\* sapphire=blue, emerald=green, ruby=red, onyx=black.
+\* Source: github.com/monk-time/splendor-fastest-win cards.csv (first 40 rows).
+
+Level1 == <<
+  [cost |-> [diamond |-> 0, sapphire |-> 3, emerald |-> 0, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 0, ruby |-> 0, onyx |-> 3], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 0, ruby |-> 3, onyx |-> 0], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 3, sapphire |-> 0, emerald |-> 0, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 3, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 0, ruby |-> 2, onyx |-> 1], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 1, sapphire |-> 0, emerald |-> 0, ruby |-> 0, onyx |-> 2], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 2, sapphire |-> 1, emerald |-> 0, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 0, sapphire |-> 2, emerald |-> 1, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 2, ruby |-> 1, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 2, emerald |-> 0, ruby |-> 0, onyx |-> 2], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 2, ruby |-> 0, onyx |-> 2], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 0, sapphire |-> 2, emerald |-> 0, ruby |-> 2, onyx |-> 0], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 2, sapphire |-> 0, emerald |-> 0, ruby |-> 2, onyx |-> 0], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 2, sapphire |-> 0, emerald |-> 2, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 1, emerald |-> 1, ruby |-> 1, onyx |-> 1], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 1, sapphire |-> 0, emerald |-> 1, ruby |-> 1, onyx |-> 1], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 1, sapphire |-> 1, emerald |-> 0, ruby |-> 1, onyx |-> 1], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 1, sapphire |-> 1, emerald |-> 1, ruby |-> 0, onyx |-> 1], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 1, sapphire |-> 1, emerald |-> 1, ruby |-> 1, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 3, sapphire |-> 1, emerald |-> 0, ruby |-> 0, onyx |-> 1], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 0, sapphire |-> 1, emerald |-> 3, ruby |-> 1, onyx |-> 0], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 1, sapphire |-> 3, emerald |-> 1, ruby |-> 0, onyx |-> 0], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 1, sapphire |-> 0, emerald |-> 0, ruby |-> 1, onyx |-> 3], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 1, ruby |-> 3, onyx |-> 1], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 2, emerald |-> 2, ruby |-> 0, onyx |-> 1], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 1, sapphire |-> 0, emerald |-> 2, ruby |-> 2, onyx |-> 0], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 0, sapphire |-> 1, emerald |-> 0, ruby |-> 2, onyx |-> 2], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 2, sapphire |-> 0, emerald |-> 1, ruby |-> 0, onyx |-> 2], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 2, sapphire |-> 2, emerald |-> 0, ruby |-> 1, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 1, emerald |-> 2, ruby |-> 1, onyx |-> 1], points |-> 0, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 1, sapphire |-> 0, emerald |-> 1, ruby |-> 2, onyx |-> 1], points |-> 0, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 1, sapphire |-> 1, emerald |-> 0, ruby |-> 1, onyx |-> 2], points |-> 0, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 2, sapphire |-> 1, emerald |-> 1, ruby |-> 0, onyx |-> 1], points |-> 0, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 1, sapphire |-> 2, emerald |-> 1, ruby |-> 1, onyx |-> 0], points |-> 0, bonus |-> "onyx"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 4, ruby |-> 0, onyx |-> 0], points |-> 1, bonus |-> "diamond"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 0, ruby |-> 4, onyx |-> 0], points |-> 1, bonus |-> "sapphire"],
+  [cost |-> [diamond |-> 0, sapphire |-> 0, emerald |-> 0, ruby |-> 0, onyx |-> 4], points |-> 1, bonus |-> "emerald"],
+  [cost |-> [diamond |-> 4, sapphire |-> 0, emerald |-> 0, ruby |-> 0, onyx |-> 0], points |-> 1, bonus |-> "ruby"],
+  [cost |-> [diamond |-> 0, sapphire |-> 4, emerald |-> 0, ruby |-> 0, onyx |-> 0], points |-> 1, bonus |-> "onyx"]
+>>
+====

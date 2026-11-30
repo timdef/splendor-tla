@@ -1,0 +1,5 @@
+tools/*.jar
+states/
+*.out
+*_TTrace_*
+*_trace_*.tlc

@@ -1,5 +1,5 @@
 ---- MODULE Gems ----
-EXTENDS Naturals, FiniteSets, Level1, Nobles
+EXTENDS Naturals, FiniteSets, Sequences, Level1, Level2, Level3, Nobles
 
 CONSTANT NumPlayers      \* set in Gems.cfg
 Players == 1..NumPlayers
@@ -9,15 +9,16 @@ StartGemAmount ==        \* gems of each type in bank at setup
                     [] NumPlayers = 4 -> 7
 GemTypes == {"diamond", "sapphire", "emerald", "ruby", "onyx"}
 TokenColors == GemTypes \cup {"gold"}
-Deck == DOMAIN Level1    \* all 40 level-1 card ids
-CONSTANT MaxMarket       \* face-up cards on offer
+Cards == Level1 \o Level2 \o Level3
+Deck == DOMAIN Cards    \* all 90 card ids: 1-40 level 1, 41-70 level 2, 71-90 level 3
+CONSTANT MarketPerLevel  \* face-up cards on offer per level
 CONSTANT InitialMarket   \* card ids on offer at setup
 CONSTANT PointsToWin
 CONSTANT InitialNobles   \* noble ids dealt face up at setup
 
 ASSUME NumPlayers \in 2..4
-ASSUME MaxMarket \in Nat \ {0}
-ASSUME InitialMarket \subseteq Deck /\ Cardinality(InitialMarket) <= MaxMarket
+ASSUME MarketPerLevel \in Nat \ {0}
+ASSUME InitialMarket \subseteq Deck
 ASSUME PointsToWin \in 1..15
 ASSUME InitialNobles \subseteq DOMAIN Nobles /\ Cardinality(InitialNobles) = NumPlayers + 1
 
@@ -42,15 +43,27 @@ CardContents(l) ==
       [] l[1] = "reserves" -> player_reserves[l[2]]
 CardsInOneLocation == \A c \in Deck : Cardinality({l \in Locations: c \in CardContents(l)}) <= 1
 
+PlayerHeldCards == UNION {player_cards[p] \union player_reserves[p]: p \in Players}
+FaceDown == Deck \ (market \union PlayerHeldCards)
+FaceDownOfLevel(l) == {f \in FaceDown: Cards[f].level = l}
+
 TypeOK == 
   /\ bank_gems \in [TokenColors -> 0..7]
   /\ player_gems \in [Players -> [TokenColors -> 0..7]]
   /\ curr_player \in Players
   /\ player_cards \in [Players -> SUBSET Deck]
   /\ market \in SUBSET Deck
-  /\ Cardinality(market) <= MaxMarket
   /\ player_reserves \in [Players -> SUBSET Deck]
   /\ player_nobles \in [Players -> SUBSET DOMAIN Nobles]
+
+Levels == 1..3
+MarketOfLevel(l) == {c \in market : Cards[c].level = l}
+
+MarketFull ==       \* each level shows MarketPerLevel cards unless its pile is empty
+  \A l \in Levels :
+    \/ Cardinality(MarketOfLevel(l)) = MarketPerLevel
+    \/ /\ FaceDownOfLevel(l) = {}
+       /\ Cardinality(MarketOfLevel(l)) < MarketPerLevel
 
 Init == 
     /\ curr_player = 1
@@ -73,10 +86,11 @@ RECURSIVE CardPoints(_)
 CardPoints(cs) ==
     IF cs = {} THEN 0
     ELSE LET c == CHOOSE x \in cs : TRUE
-        IN Level1[c].points + CardPoints(cs \ {c})
+        IN Cards[c].points + CardPoints(cs \ {c})
 
+CardCount(p) == Cardinality(player_cards[p])
 PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
-NoWinnerYet == \A p \in Players : PlayerPoints(p) < PointsToWin
+NoWinningPoints == \A p \in Players : PlayerPoints(p) < PointsToWin
 
 \* amounts: how many of each type move from bank to player,
 \* e.g. [emerald |-> 2, ruby |-> 0, onyx |-> 0]
@@ -97,11 +111,6 @@ AtMost(cost) ==
         M == Max({cost[t] : t \in GemTypes})
     IN { ExpandGemtypesWithZeros(y) : y \in {y \in [S -> 0..M] : \A t \in S : y[t] <= cost[t]} }
 
-\* Key is cost, val is ways that cost could be paid
-GemParts(cost) ==
-    {g \in [GemTypes-> 0..4] :
-        \A t \in GemTypes: g[t] <= cost[t]}
-
 GoldNeeded(cost, g) ==
     Sum(cost) - Sum(g)
 
@@ -113,14 +122,13 @@ FullPayment(cost, g) ==
 Payments(cost) ==
     { FullPayment(cost, g) : g \in AtMost(cost)}
 
-Bonuses == [g \in GemTypes |-> Cardinality({c_ids \in player_cards[curr_player]: Level1[c_ids].bonus = g})]
-BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Level1[c_ids].bonus = g})]
+BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Cards[c_ids].bonus = g})]
 
 CostWithBonuses(c) ==
     [g \in GemTypes |-> 
-        IF Level1[c].cost[g] - Bonuses[g] < 0
+        IF Cards[c].cost[g] - BonusesInPlayerCards(player_cards[curr_player])[g] < 0
             THEN 0
-            ELSE Level1[c].cost[g] - Bonuses[g]]
+            ELSE Cards[c].cost[g] - BonusesInPlayerCards(player_cards[curr_player])[g]]
 
 Pay(amounts) ==
     /\ \A t \in TokenColors: 
@@ -136,31 +144,44 @@ QualifyingNobles == {n \in AvailableNobles: \A g \in GemTypes : Nobles[n].requir
 PlayerReceivesNoble(n) ==
     /\ player_nobles' = [player_nobles EXCEPT ![curr_player] = @ \union {n}]
  
-NextTurn == 
+GameOver == ~NoWinningPoints /\ curr_player = 1
+
+EndTurn == 
+    /\ ~GameOver
     /\ IF QualifyingNobles # {}
         THEN \E n \in QualifyingNobles: PlayerReceivesNoble(n)
         ELSE UNCHANGED player_nobles
     /\ curr_player' = (curr_player % Cardinality(Players)) + 1
+
+
+MaxBy(S, F(_)) == {x \in S: \A y \in S: F(x) >= F(y)}
+MinBy(S, F(_)) == {x \in S: \A y \in S: F(x) <= F(y)}
+Tiebreaker(contenders) == MinBy(contenders, CardCount)
+Winners ==
+    LET TopScorers == MaxBy(Players, PlayerPoints)
+    IN Tiebreaker(TopScorers)
+
+NoTrueDraw == GameOver => Cardinality(Winners) <= 1
 
 TakeThreeDifferentGems(types) ==
   /\ Cardinality(types) = 3
   /\ Sum(player_gems[curr_player]) <= 7
   /\ Transfer([t \in TokenColors |-> IF t \in types THEN 1 ELSE 0])
   /\ UNCHANGED <<player_cards, market, player_reserves>>
-  /\ NextTurn
+  /\ EndTurn
 
 TakeTwoSameGems(g) ==
     /\ bank_gems[g] >= 4
     /\ Sum(player_gems[curr_player]) <= 8
     /\ Transfer([t \in TokenColors |-> IF t = g THEN 2 ELSE 0])
     /\ UNCHANGED <<player_cards, market, player_reserves>>
-    /\ NextTurn
+    /\ EndTurn
 
-PlayerHeldCards == UNION {player_cards[p] \union player_reserves[p]: p \in Players}
-FaceDown == Deck \ (market \union PlayerHeldCards)
 RemoveFromMarket(c) ==
-    IF FaceDown # {}
-        THEN \E new \in FaceDown: market' = (market \ {c}) \union {new}
+    LET l == Cards[c].level IN
+    IF FaceDownOfLevel(l) # {}
+        THEN \E new \in FaceDownOfLevel(l):
+            market' = (market \ {c}) \union {new}
         ELSE market' = market \ {c}
 
 BuyCard(c) ==
@@ -173,7 +194,7 @@ BuyCard(c) ==
              /\ player_reserves' = [player_reserves EXCEPT ![curr_player] = @ \ {c}]
              /\ UNCHANGED market
     /\ player_cards' = [player_cards EXCEPT ![curr_player] = @ \union {c}]
-    /\ NextTurn
+    /\ EndTurn
 
 ReserveCard(c) ==
     /\ Cardinality(player_reserves[curr_player]) < 3
@@ -186,7 +207,7 @@ ReserveCard(c) ==
           /\ Transfer([t \in TokenColors |-> IF t = "gold" THEN 1 ELSE 0])
        ELSE UNCHANGED <<bank_gems, player_gems>>
     /\ UNCHANGED <<player_cards>>
-    /\ NextTurn
+    /\ EndTurn
 
 Next == \/ \E types \in SUBSET GemTypes: TakeThreeDifferentGems(types)
         \/ \E t \in GemTypes: TakeTwoSameGems(t)

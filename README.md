@@ -1,9 +1,11 @@
 # splendor-tla
 
-A TLA+ specification of the board game Splendor, written while learning TLA+.
+A TLA+ specification of the board game Splendor, written in order to learn TLA+.
 
-Questions it's meant to answer: what's the fastest possible win, how long can a
-game go, and is a true draw possible?
+Questions it's may be able to answer: 
+- what's the fastest possible win
+- how long can a game go
+- a true draw possible? (_update: it seems so!_)
 
 ## What's modelled
 
@@ -13,16 +15,17 @@ game go, and is a true draw possible?
 - Nobles (visit at the end of a turn; the player chooses if several qualify)
 - The real ending: when someone reaches the target, the round finishes; most points wins, ties go to fewer development cards, otherwise it's a true draw
 
-Invariants used as questions: `NoOneAtPointsToWin` (first counterexample = shortest path to the target)
-and `NoTrueDraw` (a counterexample is a game ending in a true draw).
+Invariants used as questions: 
+- `NoOneAtPointsToWin` (first counterexample = shortest path to the target)
+- `NoTrueDraw` (a counterexample is a game ending in a true draw).
 
 **Findings so far:** a true draw is possible in the model. Simulation found a 2-player game
 ending 15–15 with 20 cards each.
 
-## What's left to model
+## Future potential modeling items
 
 - **Random setup.** The starting market and nobles are fixed constants; the real game deals them at random.
-- **No legal move.** Rare and barely covered by the rules; currently shows up as deadlock (deadlock checking is off).
+- **No legal move.** Rare and barely covered by the rules; currently would show up as deadlock but I haven't ran it that way yet.
 
 Known issue: runs with level-2 and level-3 cards in the market are much slower per state, probably
 because of payment enumeration for expensive cards (not yet measured).

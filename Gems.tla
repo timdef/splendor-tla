@@ -77,32 +77,10 @@ AvailableGemTypes == {g \in GemTypes: bank_gems[g] > 0}
 BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Cards[c_ids].bonus = g})]
 CardCount(p) == Cardinality(player_cards[p])
 PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
-
-RECURSIVE HeldBy(_, _)
-HeldBy(ps, t) ==
-  IF ps = {} THEN 0
-  ELSE LET p == CHOOSE x \in ps : TRUE
-    IN player_gems[p][t] + HeldBy(ps \ {p}, t)
-
-Conservation ==
-  \A t \in TokenColors: bank_gems[t] + HeldBy(Players, t) = TotalToken(t)
-
-Locations == {<<"market", 0>>} \cup ({"cards", "reserves"} \X Players)
-CardContents(l) ==
-    CASE l[1] = "market" -> market
-      [] l[1] = "cards" -> player_cards[l[2]]
-      [] l[1] = "reserves" -> player_reserves[l[2]]
-CardsInOneLocation == \A c \in Deck : Cardinality({l \in Locations: c \in CardContents(l)}) <= 1
-
-MarketFull ==       \* each level shows MarketPerLevel cards unless its pile is empty
-  \A l \in Levels :
-    \/ Cardinality(MarketOfLevel(l)) = MarketPerLevel
-    \/ /\ FaceDownOfLevel(l) = {}
-       /\ Cardinality(MarketOfLevel(l)) < MarketPerLevel
-
 NoWinningPoints == \A p \in Players : PlayerPoints(p) < PointsToWin
-NoHandOverLimit == \A p \in Players: Sum(player_gems[p]) <= 10
+GameOver == ~NoWinningPoints /\ curr_player = 1
 
+\* ---- Moving tokens and cards ----
 TransferWithDiscard(take) ==
   LET after  == [t \in TokenColors |-> player_gems[curr_player][t] + take[t]]
       excess == Max({0, Sum(after) - 10})
@@ -149,12 +127,17 @@ Pay(amounts) ==
         [t \in TokenColors |-> @[t] - amounts[t]]]
     /\ bank_gems' = [t \in TokenColors |-> bank_gems[t] + amounts[t]]
 
+RemoveFromMarket(c) ==
+    LET l == Cards[c].level IN
+    IF FaceDownOfLevel(l) # {}
+        THEN \E new \in FaceDownOfLevel(l):
+            market' = (market \ {c}) \union {new}
+        ELSE market' = market \ {c}
+
 QualifyingNobles == {n \in AvailableNobles: \A g \in GemTypes : Nobles[n].requires[g] <= BonusesInPlayerCards(player_cards'[curr_player])[g]}
 
 PlayerReceivesNoble(n) ==
     /\ player_nobles' = [player_nobles EXCEPT ![curr_player] = @ \union {n}]
-
-GameOver == ~NoWinningPoints /\ curr_player = 1
 
 EndTurn == 
     /\ ~GameOver
@@ -163,13 +146,7 @@ EndTurn ==
         ELSE UNCHANGED player_nobles
     /\ curr_player' = (curr_player % Cardinality(Players)) + 1
 
-Tiebreaker(contenders) == MinBy(contenders, CardCount)
-Winners ==
-    LET TopScorers == MaxBy(Players, PlayerPoints)
-    IN Tiebreaker(TopScorers)
-
-NoTrueDraw == GameOver => Cardinality(Winners) <= 1
-
+\* ---- Actions ----
 TakeDifferentGems(types) ==
   /\ \/ Cardinality(types) = 3
      \/ /\ types = AvailableGemTypes 
@@ -183,13 +160,6 @@ TakeTwoSameGems(g) ==
     /\ TransferWithDiscard([t \in TokenColors |-> IF t = g THEN 2 ELSE 0])
     /\ UNCHANGED <<player_cards, market, player_reserves>>
     /\ EndTurn
-
-RemoveFromMarket(c) ==
-    LET l == Cards[c].level IN
-    IF FaceDownOfLevel(l) # {}
-        THEN \E new \in FaceDownOfLevel(l):
-            market' = (market \ {c}) \union {new}
-        ELSE market' = market \ {c}
 
 BuyCard(c) ==
     /\ c \in market \union player_reserves[curr_player]
@@ -222,4 +192,37 @@ Next == \/ \E types \in SUBSET GemTypes: TakeDifferentGems(types)
         \/ \E c \in Deck: ReserveCard(c)
 
 Spec == Init /\ [][Next]_vars
+
+\* ---- Invariants: correctness ----
+RECURSIVE HeldBy(_, _)
+HeldBy(ps, t) ==
+  IF ps = {} THEN 0
+  ELSE LET p == CHOOSE x \in ps : TRUE
+    IN player_gems[p][t] + HeldBy(ps \ {p}, t)
+
+Conservation ==
+  \A t \in TokenColors: bank_gems[t] + HeldBy(Players, t) = TotalToken(t)
+
+Locations == {<<"market", 0>>} \cup ({"cards", "reserves"} \X Players)
+CardContents(l) ==
+    CASE l[1] = "market" -> market
+      [] l[1] = "cards" -> player_cards[l[2]]
+      [] l[1] = "reserves" -> player_reserves[l[2]]
+CardsInOneLocation == \A c \in Deck : Cardinality({l \in Locations: c \in CardContents(l)}) <= 1
+
+MarketFull ==       \* each level shows MarketPerLevel cards unless its pile is empty
+  \A l \in Levels :
+    \/ Cardinality(MarketOfLevel(l)) = MarketPerLevel
+    \/ /\ FaceDownOfLevel(l) = {}
+       /\ Cardinality(MarketOfLevel(l)) < MarketPerLevel
+
+NoHandOverLimit == \A p \in Players: Sum(player_gems[p]) <= 10
+
+\* ---- Invariants: questions ----
+Tiebreaker(contenders) == MinBy(contenders, CardCount)
+Winners ==
+    LET TopScorers == MaxBy(Players, PlayerPoints)
+    IN Tiebreaker(TopScorers)
+
+NoTrueDraw == GameOver => Cardinality(Winners) <= 1
 ====

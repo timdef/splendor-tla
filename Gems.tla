@@ -1,6 +1,7 @@
 ---- MODULE Gems ----
 EXTENDS Naturals, FiniteSets, Sequences, Level1, Level2, Level3, Nobles
 
+\* ---- Setup ----
 CONSTANT NumPlayers      \* set in Gems.cfg
 Players == 1..NumPlayers
 StartGemAmount ==        \* gems of each type in bank at setup
@@ -22,10 +23,60 @@ ASSUME InitialMarket \subseteq Deck
 ASSUME PointsToWin \in 1..15
 ASSUME InitialNobles \subseteq DOMAIN Nobles /\ Cardinality(InitialNobles) = NumPlayers + 1
 
+Levels == 1..3
+TotalToken(t) == IF t = "gold" THEN 5 ELSE StartGemAmount
+
+\* ---- State ----
 VARIABLES bank_gems, player_gems, curr_player, player_cards, market, player_reserves, player_nobles
 vars == <<bank_gems, player_gems, curr_player, player_cards, market, player_reserves, player_nobles>>
 
-TotalToken(t) == IF t = "gold" THEN 5 ELSE StartGemAmount
+TypeOK == 
+  /\ bank_gems \in [TokenColors -> 0..7]
+  /\ player_gems \in [Players -> [TokenColors -> 0..7]]
+  /\ curr_player \in Players
+  /\ player_cards \in [Players -> SUBSET Deck]
+  /\ market \in SUBSET Deck
+  /\ player_reserves \in [Players -> SUBSET Deck]
+  /\ player_nobles \in [Players -> SUBSET DOMAIN Nobles]
+
+Init == 
+    /\ curr_player = 1
+    /\ market = InitialMarket
+    /\ bank_gems = [t \in TokenColors |-> TotalToken(t)]
+    /\ player_gems = [p \in Players |-> [t \in TokenColors |-> 0]]
+    /\ player_cards = [p \in Players |-> {}]
+    /\ player_reserves = [p \in Players |-> {}]
+    /\ player_nobles = [p \in Players |-> {}]
+
+\* ---- Helpers ----
+RECURSIVE SumOver(_, _)
+SumOver(f, S) ==
+    IF S = {} THEN 0
+    ELSE LET x == CHOOSE y \in S : TRUE
+        IN f[x] + SumOver(f, S \ {x})
+
+Sum(f) == SumOver(f, DOMAIN f)
+
+Max(S) == CHOOSE x \in S : \A y \in S : y <= x
+MaxBy(S, F(_)) == {x \in S: \A y \in S: F(x) >= F(y)}
+MinBy(S, F(_)) == {x \in S: \A y \in S: F(x) <= F(y)}
+
+RECURSIVE CardPoints(_)
+CardPoints(cs) ==
+    IF cs = {} THEN 0
+    ELSE LET c == CHOOSE x \in cs : TRUE
+        IN Cards[c].points + CardPoints(cs \ {c})
+
+\* ---- Derived state ----
+PlayerHeldCards == UNION {player_cards[p] \union player_reserves[p]: p \in Players}
+FaceDown == Deck \ (market \union PlayerHeldCards)
+FaceDownOfLevel(l) == {f \in FaceDown: Cards[f].level = l}
+MarketOfLevel(l) == {c \in market : Cards[c].level = l}
+AvailableNobles == InitialNobles \ (UNION {player_nobles[p] : p \in Players})
+AvailableGemTypes == {g \in GemTypes: bank_gems[g] > 0}
+BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Cards[c_ids].bonus = g})]
+CardCount(p) == Cardinality(player_cards[p])
+PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
 
 RECURSIVE HeldBy(_, _)
 HeldBy(ps, t) ==
@@ -43,57 +94,14 @@ CardContents(l) ==
       [] l[1] = "reserves" -> player_reserves[l[2]]
 CardsInOneLocation == \A c \in Deck : Cardinality({l \in Locations: c \in CardContents(l)}) <= 1
 
-PlayerHeldCards == UNION {player_cards[p] \union player_reserves[p]: p \in Players}
-FaceDown == Deck \ (market \union PlayerHeldCards)
-FaceDownOfLevel(l) == {f \in FaceDown: Cards[f].level = l}
-
-TypeOK == 
-  /\ bank_gems \in [TokenColors -> 0..7]
-  /\ player_gems \in [Players -> [TokenColors -> 0..7]]
-  /\ curr_player \in Players
-  /\ player_cards \in [Players -> SUBSET Deck]
-  /\ market \in SUBSET Deck
-  /\ player_reserves \in [Players -> SUBSET Deck]
-  /\ player_nobles \in [Players -> SUBSET DOMAIN Nobles]
-
-Levels == 1..3
-MarketOfLevel(l) == {c \in market : Cards[c].level = l}
-
 MarketFull ==       \* each level shows MarketPerLevel cards unless its pile is empty
   \A l \in Levels :
     \/ Cardinality(MarketOfLevel(l)) = MarketPerLevel
     \/ /\ FaceDownOfLevel(l) = {}
        /\ Cardinality(MarketOfLevel(l)) < MarketPerLevel
 
-Init == 
-    /\ curr_player = 1
-    /\ market = InitialMarket
-    /\ bank_gems = [t \in TokenColors |-> TotalToken(t)]
-    /\ player_gems = [p \in Players |-> [t \in TokenColors |-> 0]]
-    /\ player_cards = [p \in Players |-> {}]
-    /\ player_reserves = [p \in Players |-> {}]
-    /\ player_nobles = [p \in Players |-> {}]
-
-RECURSIVE SumOver(_, _)
-SumOver(f, S) ==
-    IF S = {} THEN 0
-    ELSE LET x == CHOOSE y \in S : TRUE
-        IN f[x] + SumOver(f, S \ {x})
-
-Sum(f) == SumOver(f, DOMAIN f)
-
-RECURSIVE CardPoints(_)
-CardPoints(cs) ==
-    IF cs = {} THEN 0
-    ELSE LET c == CHOOSE x \in cs : TRUE
-        IN Cards[c].points + CardPoints(cs \ {c})
-
-CardCount(p) == Cardinality(player_cards[p])
-PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
 NoWinningPoints == \A p \in Players : PlayerPoints(p) < PointsToWin
 NoHandOverLimit == \A p \in Players: Sum(player_gems[p]) <= 10
-
-Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
 TransferWithDiscard(take) ==
   LET after  == [t \in TokenColors |-> player_gems[curr_player][t] + take[t]]
@@ -128,8 +136,6 @@ FullPayment(cost, g) ==
 Payments(cost) ==
     { FullPayment(cost, g) : g \in AtMost(cost)}
 
-BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Cards[c_ids].bonus = g})]
-
 CostWithBonuses(c) ==
     [g \in GemTypes |-> 
         IF Cards[c].cost[g] - BonusesInPlayerCards(player_cards[curr_player])[g] < 0
@@ -143,13 +149,11 @@ Pay(amounts) ==
         [t \in TokenColors |-> @[t] - amounts[t]]]
     /\ bank_gems' = [t \in TokenColors |-> bank_gems[t] + amounts[t]]
 
-AvailableNobles == InitialNobles \ (UNION {player_nobles[p] : p \in Players})
-
 QualifyingNobles == {n \in AvailableNobles: \A g \in GemTypes : Nobles[n].requires[g] <= BonusesInPlayerCards(player_cards'[curr_player])[g]}
 
 PlayerReceivesNoble(n) ==
     /\ player_nobles' = [player_nobles EXCEPT ![curr_player] = @ \union {n}]
- 
+
 GameOver == ~NoWinningPoints /\ curr_player = 1
 
 EndTurn == 
@@ -159,17 +163,12 @@ EndTurn ==
         ELSE UNCHANGED player_nobles
     /\ curr_player' = (curr_player % Cardinality(Players)) + 1
 
-
-MaxBy(S, F(_)) == {x \in S: \A y \in S: F(x) >= F(y)}
-MinBy(S, F(_)) == {x \in S: \A y \in S: F(x) <= F(y)}
 Tiebreaker(contenders) == MinBy(contenders, CardCount)
 Winners ==
     LET TopScorers == MaxBy(Players, PlayerPoints)
     IN Tiebreaker(TopScorers)
 
 NoTrueDraw == GameOver => Cardinality(Winners) <= 1
-
-AvailableGemTypes == {g \in GemTypes: bank_gems[g] > 0}
 
 TakeDifferentGems(types) ==
   /\ \/ Cardinality(types) = 3

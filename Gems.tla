@@ -149,7 +149,8 @@ EndTurn ==
 \* ---- Actions ----
 TakeDifferentGems(types) ==
   /\ \/ Cardinality(types) = 3
-     \/ /\ types = AvailableGemTypes 
+     \/ /\ Cardinality(AvailableGemTypes) < 3
+        /\ types = AvailableGemTypes
         /\ AvailableGemTypes # {}
   /\ TransferWithDiscard([t \in TokenColors |-> IF t \in types THEN 1 ELSE 0])
   /\ UNCHANGED <<player_cards, market, player_reserves>>

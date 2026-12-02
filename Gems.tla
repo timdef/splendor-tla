@@ -169,8 +169,12 @@ Winners ==
 
 NoTrueDraw == GameOver => Cardinality(Winners) <= 1
 
-TakeThreeDifferentGems(types) ==
-  /\ Cardinality(types) = 3
+AvailableGemTypes == {g \in GemTypes: bank_gems[g] > 0}
+
+TakeDifferentGems(types) ==
+  /\ \/ Cardinality(types) = 3
+     \/ /\ types = AvailableGemTypes 
+        /\ AvailableGemTypes # {}
   /\ TransferWithDiscard([t \in TokenColors |-> IF t \in types THEN 1 ELSE 0])
   /\ UNCHANGED <<player_cards, market, player_reserves>>
   /\ EndTurn
@@ -213,7 +217,7 @@ ReserveCard(c) ==
     /\ UNCHANGED <<player_cards>>
     /\ EndTurn
 
-Next == \/ \E types \in SUBSET GemTypes: TakeThreeDifferentGems(types)
+Next == \/ \E types \in SUBSET GemTypes: TakeDifferentGems(types)
         \/ \E t \in GemTypes: TakeTwoSameGems(t)
         \/ \E c \in Deck: BuyCard(c)
         \/ \E c \in Deck: ReserveCard(c)

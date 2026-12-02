@@ -84,7 +84,7 @@ GameOver == ~NoOneAtPointsToWin /\ curr_player = 1
 TransferWithDiscard(take) ==
   LET after  == [t \in TokenColors |-> player_gems[curr_player][t] + take[t]]
       excess == Max({0, Sum(after) - 10})
-      Discards == {d \in [TokenColors -> 0..3] :
+      Discards == {d \in [TokenColors -> 0..excess] :
                      /\ \A t \in TokenColors : d[t] <= after[t]
                      /\ Sum(d) = excess}
   IN

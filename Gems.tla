@@ -91,16 +91,22 @@ CardPoints(cs) ==
 CardCount(p) == Cardinality(player_cards[p])
 PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
 NoWinningPoints == \A p \in Players : PlayerPoints(p) < PointsToWin
-
-\* amounts: how many of each type move from bank to player,
-\* e.g. [emerald |-> 2, ruby |-> 0, onyx |-> 0]
-Transfer(amounts) ==
-  /\ \A t \in TokenColors: bank_gems[t] >= amounts[t]
-  /\ bank_gems'   = [t \in TokenColors |-> bank_gems[t] - amounts[t]]
-  /\ player_gems' = [player_gems EXCEPT ![curr_player] =
-                       [t \in TokenColors |-> @[t] + amounts[t]]]
+NoHandOverLimit == \A p \in Players: Sum(player_gems[p]) <= 10
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
+
+TransferWithDiscard(take) ==
+  LET after  == [t \in TokenColors |-> player_gems[curr_player][t] + take[t]]
+      excess == Max({0, Sum(after) - 10})
+      Discards == {d \in [TokenColors -> 0..3] :
+                     /\ \A t \in TokenColors : d[t] <= after[t]
+                     /\ Sum(d) = excess}
+  IN
+  /\ \A t \in TokenColors : bank_gems[t] >= take[t]
+  /\ \E d \in Discards :
+       /\ player_gems' = [player_gems EXCEPT ![curr_player] =
+                            [t \in TokenColors |-> after[t] - d[t]]]
+       /\ bank_gems'   = [t \in TokenColors |-> bank_gems[t] - take[t] + d[t]]
 
 ColorsWithCost(cost) == {t \in GemTypes : cost[t] > 0}
 
@@ -165,15 +171,13 @@ NoTrueDraw == GameOver => Cardinality(Winners) <= 1
 
 TakeThreeDifferentGems(types) ==
   /\ Cardinality(types) = 3
-  /\ Sum(player_gems[curr_player]) <= 7
-  /\ Transfer([t \in TokenColors |-> IF t \in types THEN 1 ELSE 0])
+  /\ TransferWithDiscard([t \in TokenColors |-> IF t \in types THEN 1 ELSE 0])
   /\ UNCHANGED <<player_cards, market, player_reserves>>
   /\ EndTurn
 
 TakeTwoSameGems(g) ==
     /\ bank_gems[g] >= 4
-    /\ Sum(player_gems[curr_player]) <= 8
-    /\ Transfer([t \in TokenColors |-> IF t = g THEN 2 ELSE 0])
+    /\ TransferWithDiscard([t \in TokenColors |-> IF t = g THEN 2 ELSE 0])
     /\ UNCHANGED <<player_cards, market, player_reserves>>
     /\ EndTurn
 
@@ -203,8 +207,8 @@ ReserveCard(c) ==
         THEN RemoveFromMarket(c)
         ELSE UNCHANGED market \* Dont need to remove from Facedown bc derived
     /\ player_reserves' = [player_reserves EXCEPT ![curr_player] = @ \union {c}]
-    /\ IF /\ bank_gems["gold"] > 0 /\ Sum(player_gems[curr_player]) <= 9 THEN
-          /\ Transfer([t \in TokenColors |-> IF t = "gold" THEN 1 ELSE 0])
+    /\ IF bank_gems["gold"] > 0 THEN
+          /\ TransferWithDiscard([t \in TokenColors |-> IF t = "gold" THEN 1 ELSE 0])
        ELSE UNCHANGED <<bank_gems, player_gems>>
     /\ UNCHANGED <<player_cards>>
     /\ EndTurn

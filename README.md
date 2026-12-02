@@ -21,7 +21,6 @@ ending 15–15 with 20 cards each.
 
 ## What's left to model
 
-- **Discard down to 10.** Players may take gems past 10 and then return any they choose; the model currently bans moves that would go over 10.
 - **Taking fewer than 3 gems** when fewer than 3 colours are left in the bank.
 - **Random setup.** The starting market and nobles are fixed constants; the real game deals them at random.
 - **No legal move.** Rare and barely covered by the rules; currently shows up as deadlock (deadlock checking is off).

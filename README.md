@@ -1,6 +1,6 @@
 # splendor-tla
 
-A TLA+ specification of the board game Splendor, written in order to learn TLA+.
+A TLA+ specification of [the board game Splendor](https://boardgamegeek.com/boardgame/148228/splendor), written in order to learn TLA+.
 
 Questions it's may be able to answer: 
 - what's the fastest possible win

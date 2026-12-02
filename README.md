@@ -13,7 +13,7 @@ game go, and is a true draw possible?
 - Nobles (visit at the end of a turn; the player chooses if several qualify)
 - The real ending: when someone reaches the target, the round finishes; most points wins, ties go to fewer development cards, otherwise it's a true draw
 
-Invariants used as questions: `NoWinningPoints` (first counterexample = shortest path to the target)
+Invariants used as questions: `NoOneAtPointsToWin` (first counterexample = shortest path to the target)
 and `NoTrueDraw` (a counterexample is a game ending in a true draw).
 
 **Findings so far:** a true draw is possible in the model. Simulation found a 2-player game

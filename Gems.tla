@@ -2,7 +2,7 @@
 EXTENDS Naturals, FiniteSets, Sequences, Level1, Level2, Level3, Nobles
 
 \* ---- Setup ----
-CONSTANT NumPlayers      \* set in Gems.cfg
+CONSTANT NumPlayers
 Players == 1..NumPlayers
 StartGemAmount ==        \* gems of each type in bank at setup
                     CASE NumPlayers = 2 -> 4
@@ -11,7 +11,7 @@ StartGemAmount ==        \* gems of each type in bank at setup
 GemTypes == {"diamond", "sapphire", "emerald", "ruby", "onyx"}
 TokenColors == GemTypes \cup {"gold"}
 Cards == Level1 \o Level2 \o Level3
-Deck == DOMAIN Cards    \* all 90 card ids: 1-40 level 1, 41-70 level 2, 71-90 level 3
+Deck == DOMAIN Cards
 CONSTANT MarketPerLevel  \* face-up cards on offer per level
 CONSTANT InitialMarket   \* card ids on offer at setup
 CONSTANT PointsToWin
@@ -24,7 +24,7 @@ ASSUME PointsToWin \in 1..15
 ASSUME InitialNobles \subseteq DOMAIN Nobles /\ Cardinality(InitialNobles) = NumPlayers + 1
 
 Levels == 1..3
-TotalToken(t) == IF t = "gold" THEN 5 ELSE StartGemAmount
+TokenSupply(t) == IF t = "gold" THEN 5 ELSE StartGemAmount
 
 \* ---- State ----
 VARIABLES bank_gems, player_gems, curr_player, player_cards, market, player_reserves, player_nobles
@@ -42,7 +42,7 @@ TypeOK ==
 Init == 
     /\ curr_player = 1
     /\ market = InitialMarket
-    /\ bank_gems = [t \in TokenColors |-> TotalToken(t)]
+    /\ bank_gems = [t \in TokenColors |-> TokenSupply(t)]
     /\ player_gems = [p \in Players |-> [t \in TokenColors |-> 0]]
     /\ player_cards = [p \in Players |-> {}]
     /\ player_reserves = [p \in Players |-> {}]
@@ -74,11 +74,11 @@ FaceDownOfLevel(l) == {f \in FaceDown: Cards[f].level = l}
 MarketOfLevel(l) == {c \in market : Cards[c].level = l}
 AvailableNobles == InitialNobles \ (UNION {player_nobles[p] : p \in Players})
 AvailableGemTypes == {g \in GemTypes: bank_gems[g] > 0}
-BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c_ids \in cards: Cards[c_ids].bonus = g})]
+BonusesInPlayerCards(cards) == [g \in GemTypes |-> Cardinality({c \in cards: Cards[c].bonus = g})]
 CardCount(p) == Cardinality(player_cards[p])
 PlayerPoints(p) == CardPoints(player_cards[p]) + (Cardinality(player_nobles[p]) * 3)
-NoWinningPoints == \A p \in Players : PlayerPoints(p) < PointsToWin
-GameOver == ~NoWinningPoints /\ curr_player = 1
+NoOneAtPointsToWin == \A p \in Players : PlayerPoints(p) < PointsToWin
+GameOver == ~NoOneAtPointsToWin /\ curr_player = 1
 
 \* ---- Moving tokens and cards ----
 TransferWithDiscard(take) ==
@@ -96,12 +96,12 @@ TransferWithDiscard(take) ==
 
 ColorsWithCost(cost) == {t \in GemTypes : cost[t] > 0}
 
-ExpandGemtypesWithZeros(y) == [g \in GemTypes |-> IF g \in DOMAIN y THEN y[g] ELSE 0]
+PadToAllGems(y) == [g \in GemTypes |-> IF g \in DOMAIN y THEN y[g] ELSE 0]
 
-AtMost(cost) ==
+GemPaymentsUpTo(cost) ==
     LET S == ColorsWithCost(cost)
         M == Max({cost[t] : t \in GemTypes})
-    IN { ExpandGemtypesWithZeros(y) : y \in {y \in [S -> 0..M] : \A t \in S : y[t] <= cost[t]} }
+    IN { PadToAllGems(y) : y \in {y \in [S -> 0..M] : \A t \in S : y[t] <= cost[t]} }
 
 GoldNeeded(cost, g) ==
     Sum(cost) - Sum(g)
@@ -112,7 +112,7 @@ FullPayment(cost, g) ==
         ELSE g[t]]
 
 Payments(cost) ==
-    { FullPayment(cost, g) : g \in AtMost(cost)}
+    { FullPayment(cost, g) : g \in GemPaymentsUpTo(cost)}
 
 CostWithBonuses(c) ==
     [g \in GemTypes |-> 
@@ -194,14 +194,14 @@ Next == \/ \E types \in SUBSET GemTypes: TakeDifferentGems(types)
 Spec == Init /\ [][Next]_vars
 
 \* ---- Invariants: correctness ----
-RECURSIVE HeldBy(_, _)
-HeldBy(ps, t) ==
+RECURSIVE TokensHeldBy(_, _)
+TokensHeldBy(ps, t) ==
   IF ps = {} THEN 0
   ELSE LET p == CHOOSE x \in ps : TRUE
-    IN player_gems[p][t] + HeldBy(ps \ {p}, t)
+    IN player_gems[p][t] + TokensHeldBy(ps \ {p}, t)
 
 Conservation ==
-  \A t \in TokenColors: bank_gems[t] + HeldBy(Players, t) = TotalToken(t)
+  \A t \in TokenColors: bank_gems[t] + TokensHeldBy(Players, t) = TokenSupply(t)
 
 Locations == {<<"market", 0>>} \cup ({"cards", "reserves"} \X Players)
 CardContents(l) ==

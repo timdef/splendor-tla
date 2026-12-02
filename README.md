@@ -27,11 +27,29 @@ ending 15–15 with 20 cards each.
 Known issue: runs with level-2 and level-3 cards in the market are much slower per state, probably
 because of payment enumeration for expensive cards (not yet measured).
 
+## Questions to explore
+
+Each one is a single line, and a counterexample answers the question:
+
+- **Win without nobles:** can someone win with no nobles at all?
+- **Comeback in the last round:** can player 2 win after player 1 reached 15 first?
+- **Highest final score:** what's the highest score possible at the end? Use `PlayerPoints(p) < 20`, then raise the number.
+- **Fewest cards to win:** can someone win with ≤ 5 cards? This is closer to the true speed limit than move count.
+- **Level-1-only win:** can someone win using only level-1 cards?
+- **Unclaimed nobles:** does every noble ever get claimed, or can a game end with all three unclaimed?
+
+### Stuck states
+
+- **Earliest stuck state:** BFS with `NotStuck` gives the shortest path to one.
+- **Stuck at the start:** can a player be stuck on their first turn, given the market and the opening bank?
+
 ## Files
 
 - `Gems.tla` — the spec
 - `Gems.cfg` — default config; `GemsDev.cfg` — small, fast config for iterating
 - `GemsDraw.cfg` — searches for a true draw (use with `-simulate`)
+- `GemsStuck.cfg` — searches for a player with no legal move (use with `-simulate`)
+- `FINDINGS.md` — what the model has shown so far
 - `Level1.tla`, `Level2.tla`, `Level3.tla` — card data; `Nobles.tla` — noble tile data
 
 ## Running

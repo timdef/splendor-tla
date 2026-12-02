@@ -226,4 +226,6 @@ Winners ==
     IN Tiebreaker(TopScorers)
 
 NoTrueDraw == GameOver => Cardinality(Winners) <= 1
+
+NotStuck == ~GameOver => ENABLED Next
 ====
